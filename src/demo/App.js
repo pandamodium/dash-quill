@@ -1,32 +1,26 @@
-/* eslint no-magic-numbers: 0 */
-import React, {Component} from 'react';
+import React, {useState} from 'react';
+import {Quill} from '../lib';
 
-import { Quill } from '../lib';
+const App = () => {
+    const [state, setState] = useState({
+        value: '<p>Hello <strong>Quill 2</strong>!</p>',
+        charCount: 14,
+    });
 
-class App extends Component {
+    const setProps = (newProps) => {
+        setState((prev) => ({...prev, ...newProps}));
+    };
 
-    constructor() {
-        super();
-        this.state = {
-            value: ''
-        };
-        this.setProps = this.setProps.bind(this);
-    }
-
-    setProps(newProps) {
-        this.setState(newProps);
-    }
-
-    render() {
-        return (
-            <div>
-                <Quill
-                    setProps={this.setProps}
-                    {...this.state}
-                />
-            </div>
-        )
-    }
-}
+    return (
+        <div>
+            <Quill
+                id="demo-quill"
+                placeholder="Start writing..."
+                setProps={setProps}
+                {...state}
+            />
+        </div>
+    );
+};
 
 export default App;

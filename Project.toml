@@ -2,7 +2,7 @@
 name = "DashQuill"
 uuid = "1b08a953-4be3-4667-9a23-ee249faccdc0"
 authors = ["Amien Johaadien <pandamodium@gmail.com>"]
-version = "0.0.4"
+version = "1.0.0"
 
 [deps]
 Dash = "1b08a953-4be3-4667-9a23-3db579824955"

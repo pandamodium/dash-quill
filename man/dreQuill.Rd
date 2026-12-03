@@ -6,26 +6,46 @@
 \title{Quill component}
 
 \description{
-ExampleComponent is an example component. It takes a property, `label`, and displays it. It renders an input with the property `value` which is editable by the user.
+Quill is a rich text editor component for Dash, powered by Quill 2. It renders a WYSIWYG editor whose HTML content is controlled via the `value` property and reports edits and character count back to Dash callbacks.
 }
 
 \usage{
-dreQuill(id=NULL, charCount=NULL, maxLength=NULL, modules=NULL,
+dreQuill(id=NULL, bounds=NULL, charCount=NULL, className=NULL,
+formats=NULL, maxLength=NULL, modules=NULL,
+placeholder=NULL, readOnly=NULL, style=NULL, theme=NULL,
 value=NULL)
 }
 
 \arguments{
-\item{id}{Character. The ID used to identify this component in Dash callbacks.
-slateContent={SlateRTE.deserializeHTMLString(value)}}
+\item{id}{Character. The ID used to identify this component in Dash callbacks.}
 
-\item{charCount}{Numeric. The number of charaters in the editor (excl HTML)}
+\item{bounds}{Character. Optional CSS selector for the bounding container of Quill tooltips and
+popups.}
 
-\item{maxLength}{Numeric. The value displayed in the input.}
+\item{charCount}{Numeric. The number of characters in the editor (excluding HTML markup).}
 
-\item{modules}{Named list. The toolbar options modules.
-Should be {'toolbar':[list of options]}}
+\item{className}{Character. Optional CSS class name for the outer wrapper element.}
 
-\item{value}{Character. The value displayed in the input.}
+\item{formats}{List of characters. Optional list of Quill format names allowed in the editor.
+When omitted, all Quill 2 formats are enabled.}
+
+\item{maxLength}{Numeric. Maximum number of characters allowed in the editor (excluding HTML).
+When omitted or null, no character limit is enforced.}
+
+\item{modules}{Named list. Quill modules configuration object, such as `toolbar`, `clipboard`,
+`history`, `keyboard`, or `table`.
+Set `{'toolbar': False}` to hide the toolbar.}
+
+\item{placeholder}{Character. Placeholder text displayed when the editor is empty.}
+
+\item{readOnly}{Logical. Whether to render the editor in read-only mode.}
+
+\item{style}{Named list. Optional inline styles for the outer wrapper element.}
+
+\item{theme}{A value equal to: 'snow', 'bubble', 'core'. Editor theme: `'snow'` (default toolbar), `'bubble'` (floating tooltip),
+or `'core'` (minimal unstyled editor).}
+
+\item{value}{Character. The HTML content displayed in the editor.}
 }
 
 \value{named list of JSON elements corresponding to React.js properties and their values}

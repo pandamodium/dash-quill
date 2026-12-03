@@ -1,15 +1,16 @@
 # Dash Quill
 
-A rich text editor component for Dash applications, powered by [Quill.js](https://quilljs.com/). This component enables rich text editing capabilities in your Dash apps with a modern, user-friendly interface.
+A rich text editor component for Dash applications, powered by [Quill 2](https://quilljs.com/). Built for Dash 3/4 and React 18/19, it brings modern WYSIWYG rich text editing directly into your Dash apps.
 
 ## Features
 
-- Rich text editing with formatting tools (bold, italic, lists, etc.)
-- Real-time content updates
-- Customizable toolbar options
+- Powered by **Quill 2** (`quill@^2.0.3`) with full format support (`color`, `background`, `align`, `header`, `list`, `code-block`, `link`, `image`, `table`, etc.)
+- Compatible with **Dash 3 & 4** and **React 18 & 19** (no deprecated `findDOMNode` or `defaultProps`)
+- Real-time content updates (`value` HTML and `charCount`) without cursor jumping
+- Customizable toolbar (`modules`) and format whitelist (`formats`)
+- Built-in `'snow'`, `'bubble'`, and `'core'` themes
+- Dynamic `readOnly`, `placeholder`, and optional `maxLength` enforcement
 - Cross-language support (Python, R, Julia)
-- Seamless integration with Dash callbacks
-- Lightweight and performant
 
 ## Installation
 
@@ -32,7 +33,7 @@ Pkg.add("DashQuill")
 
 ### Python
 ```python
-from dash import Dash, html
+from dash import Dash, Input, Output, html
 import dash_quill
 
 app = Dash(__name__)
@@ -40,13 +41,25 @@ app = Dash(__name__)
 app.layout = html.Div([
     dash_quill.Quill(
         id='editor',
-        value='Hello World!',
-        placeholder='Start writing...'
-    )
+        value='<p>Hello World!</p>',
+        placeholder='Start writing...',
+        theme='snow',
+    ),
+    html.Div(id='output'),
 ])
 
+
+@app.callback(
+    Output('output', 'children'),
+    Input('editor', 'value'),
+    Input('editor', 'charCount'),
+)
+def display_output(value, char_count):
+    return f'Characters: {char_count} | HTML: {value}'
+
+
 if __name__ == '__main__':
-    app.run_server(debug=True)
+    app.run(debug=True)
 ```
 
 ### R
@@ -58,7 +71,7 @@ app <- Dash$new()
 
 app$layout(
     htmlDiv(list(
-        dre_quill(
+        dreQuill(
             id='editor',
             value='Hello World!',
             placeholder='Start writing...'
@@ -91,12 +104,18 @@ run_server(app)
 
 | Property | Type | Description | Default |
 |----------|------|-------------|---------|
-| id | string | The ID used to identify this component | required |
-| value | string | The editor content as HTML string | "" |
-| placeholder | string | Placeholder text when editor is empty | "Compose an epic..." |
-| readonly | boolean | Whether to make the editor read-only | false |
-| theme | string | Editor theme ("snow" or "bubble") | "snow" |
-| modules | dict | Quill modules configuration | default toolbar |
+| `id` | `string` | The ID used to identify this component in Dash callbacks | `None` |
+| `value` | `string` | The editor content as an HTML string | `""` |
+| `charCount` | `number` | Number of characters in the editor (excluding HTML markup) | `None` (auto-updated) |
+| `maxLength` | `number` | Maximum character limit (unlimited when `None`) | `None` |
+| `placeholder` | `string` | Placeholder text displayed when the editor is empty | `""` |
+| `readOnly` | `boolean` | Whether to render the editor in read-only mode | `False` |
+| `theme` | `'snow' \| 'bubble' \| 'core'` | Editor theme | `'snow'` |
+| `modules` | `dict` | Quill modules configuration (set `{'toolbar': False}` to hide toolbar) | Default toolbar + clipboard |
+| `formats` | `list[str]` | Optional whitelist of allowed Quill format names (all Quill 2 formats enabled when omitted) | `None` |
+| `bounds` | `string` | Optional CSS selector for the bounding container of Quill tooltips/popups | `None` |
+| `className` | `string` | Optional CSS class name for the outer wrapper element | `None` |
+| `style` | `dict` | Optional inline CSS styles for the outer wrapper element | `None` |
 
 ## Development
 
@@ -104,7 +123,7 @@ run_server(app)
 
 1. Clone the repository and install dependencies:
 ```bash
-# Install npm packages
+# Install npm packages (Node 18+)
 npm install
 
 # Create and activate virtual environment
@@ -118,7 +137,7 @@ pip install -r requirements.txt
 pip install -r tests/requirements.txt
 ```
 
-2. Run the demo app:
+2. Build and run the demo app:
 ```bash
 npm run build
 python usage.py
@@ -126,36 +145,24 @@ python usage.py
 
 Visit http://localhost:8050 in your web browser to see the demo.
 
-### Component Development
+### Testing
 
-The main component code is in `src/lib/components/Quill.react.js`. The demo app is in `src/demo/`.
+```bash
+# Run browser tests (Dash 4 default React 18)
+pytest --headless tests/
 
-To test your changes:
-1. Build the component: `npm run build`
-2. Run the demo: `python usage.py`
-3. Run tests: `pytest tests/`
+# Run browser tests against React 19
+REACT_VERSION=19.2.4 pytest --headless tests/
+```
 
-### Building for Production
+### Building & Releasing
 
-1. Create distribution files:
 ```bash
 npm run build
-python setup.py sdist bdist_wheel
+python -m build
 ```
 
-2. Test the package:
-```bash
-pip install dist/dash_quill-*.tar.gz
-```
-
-3. Publish (if you have access):
-```bash
-# Upload to PyPI
-twine upload dist/*
-
-# Publish to NPM (optional)
-npm publish
-```
+Publishing a GitHub Release automatically builds and publishes the package to PyPI via `.github/workflows/publish.yml` (using PyPI Trusted Publishing).
 
 ## Contributing
 
