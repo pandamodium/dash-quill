@@ -1,125 +1,205 @@
-import React, { Component } from 'react';
-import PropTypes from 'prop-types';
-import { defaultProps, propTypes } from '../components/Quill.react';
-import ReactQuill from 'react-quill';
-import 'react-quill/dist/quill.snow.css';
+import React, {useEffect, useRef} from 'react';
+import QuillEditor from 'quill';
+import 'quill/dist/quill.snow.css';
+import 'quill/dist/quill.bubble.css';
+import {propTypes} from '../components/Quill.react';
 
-/**
- * ExampleComponent is an example component.
- * It takes a property, `label`, and
- * displays it.
- * It renders an input with the property `value`
- * which is editable by the user.
- */
-export default class Quill extends Component {
-
-    constructor(props) {
-        super(props)
-        this.state = { editorHtml: this.props.value, theme: 'snow' }
-        this.handleChange = this.handleChange.bind(this)
-        this.reactQuillRef = React.createRef();
-        this.quillRef = null; // Quill instance
-        this.newToolbar = this.props.modules
+const normalizeFormats = (formats) => {
+    if (!Array.isArray(formats)) {
+        return undefined;
     }
-
-    handleChange(html, delta, source, editor) {
-        console.log('TRIGGERED handleChange');
-        //if (editor.getLength() < this.props.maxLength) {
-        console.log('LENGTH IS GOOD');
-        console.log(this.props.value);
-        //this.setState({ editorHtml: html });
-        this.props.setProps({ value: html });
-        this.props.setProps({ charCount: editor.getLength() })
-            //}
+    const normalized = [];
+    for (const fmt of formats) {
+        // Quill 2 merged the legacy 'bullet' format into 'list'
+        const mapped = fmt === 'bullet' ? 'list' : fmt;
+        if (!normalized.includes(mapped)) {
+            normalized.push(mapped);
+        }
     }
+    return normalized;
+};
 
-    checkCharacterCount = (event) => {
-        console.log('TRIGGERED checkCharacterCount');
+const getCharCount = (quill) => {
+    return Math.max(0, quill.getLength() - 1);
+};
 
-        const unprivilegedEditor = this.reactQuillRef.current.unprivilegedEditor;
-        if (unprivilegedEditor.getLength() > this.props.maxLength && event.key !== 'Backspace')
-            event.preventDefault();
-    };
-
-    handleThemeChange(newTheme) {
-        if (newTheme === "core") newTheme = null;
-        this.setState({ theme: newTheme })
+const setEditorHtml = (quill, html) => {
+    const safeHtml = html || '';
+    if (!safeHtml) {
+        quill.setText('', 'silent');
+        return;
     }
-    componentDidMount() {
-        console.log('componentDidMount')
-        this.attachQuillRefs()
-    }
+    const delta = quill.clipboard.convert({html: safeHtml});
+    quill.setContents(delta, 'silent');
+};
 
-    componentDidUpdate() {
-        console.log('componentDidUpdate')
-        this.attachQuillRefs()
-    }
+const Quill = ({
+    id,
+    value = '',
+    maxLength = null,
+    charCount,
+    modules,
+    formats,
+    placeholder = '',
+    readOnly = false,
+    theme = 'snow',
+    bounds,
+    className,
+    style,
+    setProps,
+}) => {
+    const containerRef = useRef(null);
+    const quillRef = useRef(null);
+    const lastHtmlRef = useRef(null);
 
-    attachQuillRefs = () => {
+    const setPropsRef = useRef(setProps);
+    const maxLengthRef = useRef(maxLength);
+    const valueRef = useRef(value);
+    const charCountRef = useRef(charCount);
+    const placeholderRef = useRef(placeholder);
+    const readOnlyRef = useRef(readOnly);
 
-        if (typeof this.reactQuillRef.getEditor !== 'function') return;
-        console.log('Triggered GETEDITOR')
-        this.quillRef = this.reactQuillRef.getEditor();
-    }
-    render() {
-        return ( < div >
-            <
-            ReactQuill ref = { this.reactQuillRef }
-            id = { this.props.id }
-            theme = { this.state.theme }
-            onKeyDown = { this.checkCharacterCount }
-            onChange = { this.handleChange }
-            value = { this.props.value || '' }
-            //modules={this.props.hasToolbar ? Quill.modules : Quill.modulesNoToolbar}
-            modules = { this.props.modules }
-            formats = { Quill.formats }
-            bounds = { '.app' }
-            placeholder = { this.props.placeholder }
-            /> </div >
-        )
-    }
-}
+    setPropsRef.current = setProps;
+    maxLengthRef.current = maxLength;
+    valueRef.current = value;
+    charCountRef.current = charCount;
+    placeholderRef.current = placeholder;
+    readOnlyRef.current = readOnly;
 
-/* 
- * Quill modules to attach to editor
- * See https://quilljs.com/docs/modules/ for complete options
- */
-Quill.modules = {
-    toolbar: [
-        [{ 'header': '1' }, { 'header': '2' }, { 'font': [] }],
-        [{ size: [] }],
-        ['bold', 'italic', 'underline', 'strike', 'blockquote'],
-        [{ 'list': 'ordered' }, { 'list': 'bullet' },
-            { 'indent': '-1' }, { 'indent': '+1' }
-        ],
-        ['link', 'image'],
-        ['clean']
-    ],
-    clipboard: {
-        // toggle to add extra line breaks when pasting HTML:
-        matchVisual: false,
-    }
-}
+    const serializedModules =
+        modules === undefined ? undefined : JSON.stringify(modules);
+    const serializedFormats =
+        formats === undefined ? undefined : JSON.stringify(formats);
 
-Quill.modulesNoToolbar = {
-    toolbar: false,
-    clipboard: {
-        // toggle to add extra line breaks when pasting HTML:
-        matchVisual: false,
-    }
-}
+    // Initialize and clean up the Quill 2 instance when structural options change
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) {
+            return undefined;
+        }
 
-/* 
- * Quill editor formats
- * See https://quilljs.com/docs/formats/
- */
-Quill.formats = [
-    'header', 'font', 'size',
-    'bold', 'italic', 'underline', 'strike', 'blockquote',
-    'list', 'bullet', 'indent',
-    'link', 'image'
-]
+        const editorEl = document.createElement('div');
+        container.innerHTML = '';
+        container.appendChild(editorEl);
 
+        const options = {
+            theme: theme === 'core' ? null : theme || 'snow',
+            placeholder: placeholderRef.current || '',
+            readOnly: Boolean(readOnlyRef.current),
+        };
 
-Quill.defaultProps = defaultProps;
+        if (serializedModules !== undefined) {
+            // Deep-clone so Quill does not mutate caller-owned props
+            options.modules = JSON.parse(serializedModules);
+        }
+
+        if (serializedFormats !== undefined) {
+            const parsedFormats = normalizeFormats(
+                JSON.parse(serializedFormats)
+            );
+            if (parsedFormats !== undefined) {
+                options.formats = parsedFormats;
+            }
+        }
+
+        if (bounds) {
+            options.bounds = bounds;
+        }
+
+        const quill = new QuillEditor(editorEl, options);
+        quillRef.current = quill;
+
+        const initialValue = valueRef.current || '';
+        setEditorHtml(quill, initialValue);
+        lastHtmlRef.current = initialValue;
+
+        const initialLen = getCharCount(quill);
+        if (
+            setPropsRef.current &&
+            charCountRef.current !== initialLen
+        ) {
+            setPropsRef.current({charCount: initialLen});
+        }
+
+        const handleTextChange = (_delta, _oldDelta, source) => {
+            if (source !== 'user') {
+                return;
+            }
+
+            const limit = maxLengthRef.current;
+            const currentLen = getCharCount(quill);
+            if (
+                typeof limit === 'number' &&
+                limit >= 0 &&
+                currentLen > limit
+            ) {
+                quill.deleteText(limit, currentLen - limit, 'silent');
+            }
+
+            const finalLen = getCharCount(quill);
+            const html =
+                finalLen === 0
+                    ? ''
+                    : quill.getSemanticHTML().replace(/&nbsp;/g, ' ');
+            lastHtmlRef.current = html;
+
+            if (setPropsRef.current) {
+                setPropsRef.current({
+                    value: html,
+                    charCount: finalLen,
+                });
+            }
+        };
+
+        quill.on('text-change', handleTextChange);
+
+        return () => {
+            quill.off('text-change', handleTextChange);
+            quillRef.current = null;
+            container.innerHTML = '';
+        };
+    }, [theme, serializedModules, serializedFormats, bounds]);
+
+    // Sync external value updates from Dash callbacks without disturbing user cursor
+    useEffect(() => {
+        const quill = quillRef.current;
+        if (!quill) {
+            return;
+        }
+        const incoming = value || '';
+        if (incoming === lastHtmlRef.current) {
+            return;
+        }
+        setEditorHtml(quill, incoming);
+        lastHtmlRef.current = incoming;
+
+        const newLen = getCharCount(quill);
+        if (setPropsRef.current && charCountRef.current !== newLen) {
+            setPropsRef.current({charCount: newLen});
+        }
+    }, [value]);
+
+    // Sync readOnly prop dynamically without recreating the editor
+    useEffect(() => {
+        if (quillRef.current) {
+            quillRef.current.enable(!readOnly);
+        }
+    }, [readOnly]);
+
+    // Sync placeholder prop dynamically without recreating the editor
+    useEffect(() => {
+        if (quillRef.current) {
+            quillRef.current.root.dataset.placeholder = placeholder || '';
+        }
+    }, [placeholder]);
+
+    return (
+        <div id={id} className={className} style={style}>
+            <div ref={containerRef} />
+        </div>
+    );
+};
+
 Quill.propTypes = propTypes;
+
+export default Quill;
